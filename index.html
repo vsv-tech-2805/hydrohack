@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="HydroHack" />
+  <meta name="theme-color" content="#0a0f1e" />
+  <title>HydroHack</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0a0f1e;
+      --surface: #111827;
+      --card: #1a2235;
+      --accent: #00d4ff;
+      --accent2: #0077ff;
+      --warn: #ff6b35;
+      --green: #00e5a0;
+      --text: #e8f4f8;
+      --muted: rgba(232,244,248,0.45);
+      --border: rgba(0,212,255,0.12);
+      --glow: 0 0 40px rgba(0,212,255,0.18);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Animated background */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 80% 50% at 20% 20%, rgba(0,119,255,0.12) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 40% at 80% 80%, rgba(0,212,255,0.08) 0%, transparent 55%),
+        radial-gradient(ellipse 40% 60% at 50% 50%, rgba(0,229,160,0.04) 0%, transparent 70%);
+      z-index: 0;
+      animation: bgPulse 8s ease-in-out infinite alternate;
+    }
+
+    @keyframes bgPulse {
+      from { opacity: 0.8; }
+      to { opacity: 1.2; }
+    }
+
+    /* Grid texture */
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+                        linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      z-index: 0;
+    }
+
+    #app {
+      position: relative;
+      z-index: 1;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      padding: env(safe-area-inset-top, 20px) 20px env(safe-area-inset-bottom, 20px);
+      max-width: 430px;
+      margin: 0 auto;
+    }
+
+    /* ── HEADER ── */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 0 8px;
+    }
+
+    .logo {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 28px;
+      letter-spacing: 2px;
+      color: var(--accent);
+      text-shadow: 0 0 20px rgba(0,212,255,0.5);
+    }
+
+    .logo span { color: var(--text); }
+
+    #settings-btn {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      width: 40px; height: 40px;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      font-size: 18px;
+      transition: all 0.2s;
+    }
+    #settings-btn:active { transform: scale(0.92); background: var(--accent); }
+
+    /* ── ALERT BANNER ── */
+    #alert-banner {
+      display: none;
+      background: linear-gradient(135deg, rgba(255,107,53,0.2), rgba(255,107,53,0.08));
+      border: 1px solid rgba(255,107,53,0.4);
+      border-radius: 16px;
+      padding: 14px 18px;
+      margin: 8px 0;
+      animation: alertPulse 2s ease-in-out infinite;
+      cursor: pointer;
+    }
+    #alert-banner.visible { display: flex; align-items: center; gap: 12px; }
+
+    @keyframes alertPulse {
+      0%, 100% { border-color: rgba(255,107,53,0.4); box-shadow: none; }
+      50% { border-color: rgba(255,107,53,0.8); box-shadow: 0 0 20px rgba(255,107,53,0.2); }
+    }
+
+    .alert-icon { font-size: 24px; flex-shrink: 0; }
+    .alert-text { flex: 1; }
+    .alert-text strong { display: block; font-size: 14px; color: var(--warn); }
+    .alert-text span { font-size: 12px; color: var(--muted); }
+
+    /* ── RING ── */
+    .ring-section {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px 0 20px;
+    }
+
+    .ring-wrap {
+      position: relative;
+      width: 220px; height: 220px;
+    }
+
+    .ring-svg {
+      width: 100%; height: 100%;
+      transform: rotate(-90deg);
+      filter: drop-shadow(0 0 12px rgba(0,212,255,0.3));
+    }
+
+    .ring-bg { fill: none; stroke: rgba(0,212,255,0.08); stroke-width: 14; }
+    .ring-progress {
+      fill: none;
+      stroke: url(#ringGrad);
+      stroke-width: 14;
+      stroke-linecap: round;
+      stroke-dasharray: 628;
+      stroke-dashoffset: 628;
+      transition: stroke-dashoffset 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .ring-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+    }
+
+    .ring-count {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 72px;
+      line-height: 1;
+      color: var(--text);
+      transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .ring-count.bump { animation: bump 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); }
+    @keyframes bump {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.25); }
+      100% { transform: scale(1); }
+    }
+
+    .ring-label { font-size: 12px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; }
+    .ring-goal { font-size: 13px; color: var(--accent); font-weight: 500; }
+
+    .droplets {
+      display: flex; gap: 6px; margin-top: 14px;
+    }
+    .droplet {
+      font-size: 18px;
+      opacity: 0.2;
+      transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+      transform: scale(0.8);
+    }
+    .droplet.filled {
+      opacity: 1;
+      transform: scale(1.1);
+      filter: drop-shadow(0 0 4px rgba(0,212,255,0.6));
+    }
+
+    /* ── STATS ── */
+    .stats-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 16px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .stat-card::before {
+      content: '';
+      position: absolute;
+      top: -30px; right: -30px;
+      width: 80px; height: 80px;
+      border-radius: 50%;
+      background: var(--accent);
+      opacity: 0.04;
+    }
+
+    .stat-card .emoji { font-size: 22px; margin-bottom: 6px; display: block; }
+    .stat-card .val {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 36px;
+      color: var(--text);
+      line-height: 1;
+    }
+    .stat-card .lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; margin-top: 2px; }
+
+    .stat-card.streak-card .val { color: var(--warn); }
+    .stat-card.best-card .val { color: var(--green); }
+
+    /* ── NEXT REMINDER ── */
+    .next-reminder {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .timer-display {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 32px;
+      color: var(--accent);
+      min-width: 70px;
+      text-shadow: 0 0 10px rgba(0,212,255,0.4);
+    }
+
+    .timer-info { flex: 1; }
+    .timer-info strong { display: block; font-size: 13px; font-weight: 600; }
+    .timer-info span { font-size: 11px; color: var(--muted); }
+
+    .timer-bar-wrap {
+      height: 3px;
+      background: rgba(0,212,255,0.1);
+      border-radius: 2px;
+      margin-top: 8px;
+      overflow: hidden;
+    }
+    .timer-bar {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent2), var(--accent));
+      border-radius: 2px;
+      transition: width 1s linear;
+    }
+
+    /* ── CONFIRM BUTTON ── */
+    #confirm-btn {
+      background: linear-gradient(135deg, var(--accent2), var(--accent));
+      border: none;
+      border-radius: 24px;
+      color: #fff;
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 22px;
+      letter-spacing: 2px;
+      padding: 20px;
+      width: 100%;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: all 0.2s;
+      box-shadow: 0 8px 32px rgba(0,119,255,0.35), 0 0 0 0 rgba(0,212,255,0.4);
+      margin-bottom: 12px;
+    }
+
+    #confirm-btn::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(255,255,255,0.15), transparent);
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+
+    #confirm-btn:active {
+      transform: scale(0.97);
+      box-shadow: 0 4px 16px rgba(0,119,255,0.25);
+    }
+
+    #confirm-btn.pending {
+      background: linear-gradient(135deg, #00b563, var(--green));
+      box-shadow: 0 8px 32px rgba(0,229,160,0.35);
+      animation: pendingGlow 1.5s ease-in-out infinite;
+    }
+
+    @keyframes pendingGlow {
+      0%, 100% { box-shadow: 0 8px 32px rgba(0,229,160,0.35); }
+      50% { box-shadow: 0 8px 48px rgba(0,229,160,0.6), 0 0 0 8px rgba(0,229,160,0.1); }
+    }
+
+    #confirm-btn .btn-icon { font-size: 20px; vertical-align: middle; margin-right: 8px; }
+
+    /* Ripple */
+    .ripple {
+      position: absolute;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.3);
+      transform: scale(0);
+      animation: rippleAnim 0.6s linear;
+      pointer-events: none;
+    }
+    @keyframes rippleAnim {
+      to { transform: scale(4); opacity: 0; }
+    }
+
+    /* Splash particles */
+    .splash {
+      position: fixed;
+      pointer-events: none;
+      z-index: 999;
+      font-size: 24px;
+      animation: splashAnim 1s forwards;
+    }
+    @keyframes splashAnim {
+      0% { transform: translateY(0) scale(1); opacity: 1; }
+      100% { transform: translateY(-120px) scale(0.5); opacity: 0; }
+    }
+
+    /* ── SETTINGS PANEL ── */
+    #settings-panel {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: none;
+      align-items: flex-end;
+    }
+
+    #settings-panel.open { display: flex; }
+
+    .settings-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(0,0,0,0.6);
+      backdrop-filter: blur(4px);
+    }
+
+    .settings-sheet {
+      position: relative;
+      width: 100%;
+      max-width: 430px;
+      margin: 0 auto;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      border-radius: 28px 28px 0 0;
+      padding: 24px 24px calc(env(safe-area-inset-bottom, 20px) + 20px);
+      animation: slideUp 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @keyframes slideUp {
+      from { transform: translateY(100%); }
+      to { transform: translateY(0); }
+    }
+
+    .sheet-handle {
+      width: 40px; height: 4px;
+      background: var(--border);
+      border-radius: 2px;
+      margin: 0 auto 20px;
+    }
+
+    .settings-title {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 24px;
+      letter-spacing: 1px;
+      color: var(--accent);
+      margin-bottom: 20px;
+    }
+
+    .setting-group { margin-bottom: 24px; }
+    .setting-group label {
+      display: block;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    .pill-selector {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .pill {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 16px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      color: var(--muted);
+      transition: all 0.2s;
+    }
+
+    .pill.active {
+      background: linear-gradient(135deg, var(--accent2), var(--accent));
+      border-color: transparent;
+      color: #fff;
+      box-shadow: 0 4px 16px rgba(0,119,255,0.3);
+    }
+
+    .settings-save {
+      width: 100%;
+      background: linear-gradient(135deg, var(--accent2), var(--accent));
+      border: none;
+      border-radius: 16px;
+      color: #fff;
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 18px;
+      letter-spacing: 2px;
+      padding: 16px;
+      cursor: pointer;
+      margin-top: 8px;
+      transition: all 0.2s;
+    }
+    .settings-save:active { transform: scale(0.97); }
+
+    .settings-reset {
+      width: 100%;
+      background: transparent;
+      border: 1px solid rgba(255,107,53,0.3);
+      border-radius: 16px;
+      color: var(--warn);
+      font-size: 14px;
+      padding: 12px;
+      cursor: pointer;
+      margin-top: 10px;
+      transition: all 0.2s;
+    }
+    .settings-reset:active { background: rgba(255,107,53,0.1); }
+
+    /* ── INSTALL BANNER ── */
+    #install-banner {
+      display: none;
+      background: var(--card);
+      border: 1px solid rgba(0,229,160,0.25);
+      border-radius: 16px;
+      padding: 14px 16px;
+      margin-bottom: 12px;
+      font-size: 12px;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.5;
+    }
+    #install-banner strong { color: var(--green); display: block; margin-bottom: 2px; }
+
+    /* ── NOTIFICATION PERMISSION ── */
+    #notif-btn {
+      display: none;
+      width: 100%;
+      background: var(--card);
+      border: 1px solid rgba(0,212,255,0.2);
+      border-radius: 16px;
+      color: var(--accent);
+      font-size: 14px;
+      font-weight: 500;
+      padding: 14px;
+      cursor: pointer;
+      margin-bottom: 12px;
+      transition: all 0.2s;
+    }
+    #notif-btn:active { background: rgba(0,212,255,0.1); }
+
+    /* ── GOAL COMPLETE ── */
+    #goal-banner {
+      display: none;
+      background: linear-gradient(135deg, rgba(0,229,160,0.15), rgba(0,229,160,0.05));
+      border: 1px solid rgba(0,229,160,0.3);
+      border-radius: 16px;
+      padding: 14px 18px;
+      margin-bottom: 12px;
+      text-align: center;
+      font-weight: 600;
+      color: var(--green);
+      font-size: 14px;
+    }
+    #goal-banner.visible { display: block; animation: fadeIn 0.5s; }
+    @keyframes fadeIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+
+    .spacer { flex: 1; }
+  </style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="logo">Hydro<span>Hack</span></div>
+    <button id="settings-btn" title="Settings">⚙️</button>
+  </header>
+
+  <div id="install-banner"></div>
+  <button id="notif-btn">🔔 Enable Notifications to Get Reminders</button>
+  <div id="alert-banner">
+    <div class="alert-icon">🚨</div>
+    <div class="alert-text">
+      <strong>Drink Water NOW!</strong>
+      <span>Tap the button below to confirm</span>
+    </div>
+  </div>
+  <div id="goal-banner"></div>
+
+  <div class="ring-section">
+    <div class="ring-wrap">
+      <svg class="ring-svg" viewBox="0 0 220 220">
+        <defs>
+          <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#0077ff"/>
+            <stop offset="100%" stop-color="#00d4ff"/>
+          </linearGradient>
+        </defs>
+        <circle class="ring-bg" cx="110" cy="110" r="100"/>
+        <circle class="ring-progress" id="ring-progress" cx="110" cy="110" r="100"/>
+      </svg>
+      <div class="ring-center">
+        <div class="ring-count" id="ring-count">0</div>
+        <div class="ring-label">glasses</div>
+        <div class="ring-goal" id="ring-goal">goal: 8</div>
+      </div>
+    </div>
+    <div class="droplets" id="droplets"></div>
+  </div>
+
+  <div class="stats-row">
+    <div class="stat-card streak-card">
+      <span class="emoji">🔥</span>
+      <div class="val" id="streak-val">0</div>
+      <div class="lbl">Day Streak</div>
+    </div>
+    <div class="stat-card best-card">
+      <span class="emoji">🏆</span>
+      <div class="val" id="best-val">0</div>
+      <div class="lbl">Best Streak</div>
+    </div>
+  </div>
+
+  <div class="next-reminder">
+    <div class="timer-display" id="timer-display">--:--</div>
+    <div class="timer-info">
+      <strong>Next Reminder</strong>
+      <span id="timer-label">Set up notifications to start</span>
+      <div class="timer-bar-wrap">
+        <div class="timer-bar" id="timer-bar" style="width:100%"></div>
+      </div>
+    </div>
+  </div>
+
+  <button id="confirm-btn">
+    <span class="btn-icon">💧</span> I DRANK WATER
+  </button>
+
+  <div class="spacer"></div>
+</div>
+
+<!-- Settings Panel -->
+<div id="settings-panel">
+  <div class="settings-backdrop" id="settings-backdrop"></div>
+  <div class="settings-sheet">
+    <div class="sheet-handle"></div>
+    <div class="settings-title">⚙️ Settings</div>
+
+    <div class="setting-group">
+      <label>Reminder Interval</label>
+      <div class="pill-selector" id="interval-pills">
+        <div class="pill" data-val="10">10 min</div>
+        <div class="pill" data-val="15">15 min</div>
+        <div class="pill active" data-val="20">20 min</div>
+        <div class="pill" data-val="25">25 min</div>
+        <div class="pill" data-val="30">30 min</div>
+        <div class="pill" data-val="45">45 min</div>
+        <div class="pill" data-val="60">1 hour</div>
+      </div>
+    </div>
+
+    <div class="setting-group">
+      <label>Daily Goal (glasses)</label>
+      <div class="pill-selector" id="goal-pills">
+        <div class="pill" data-val="4">4</div>
+        <div class="pill" data-val="6">6</div>
+        <div class="pill active" data-val="8">8</div>
+        <div class="pill" data-val="10">10</div>
+        <div class="pill" data-val="12">12</div>
+      </div>
+    </div>
+
+    <button class="settings-save" id="settings-save">SAVE SETTINGS</button>
+    <button class="settings-reset" id="settings-reset">Reset Today's Count</button>
+  </div>
+</div>
+
+<script>
+// ── STATE ──────────────────────────────────────────
+const S = {
+  glasses: 0,
+  goal: 8,
+  interval: 20, // minutes
+  streak: 0,
+  bestStreak: 0,
+  lastDrinkDate: null,
+  lastGoalDate: null,
+  lastSavedDate: null,
+  pendingAlert: false,
+  timerEnd: null,
+  notifGranted: false,
+};
+
+function save() {
+  const data = {
+    glasses: S.glasses,
+    goal: S.goal,
+    interval: S.interval,
+    streak: S.streak,
+    bestStreak: S.bestStreak,
+    lastDrinkDate: S.lastDrinkDate,
+    lastGoalDate: S.lastGoalDate,
+    lastSavedDate: new Date().toISOString(),
+    pendingAlert: S.pendingAlert,
+    timerEnd: S.timerEnd,
+    notifGranted: S.notifGranted,
+  };
+  localStorage.setItem('hydrohack', JSON.stringify(data));
+}
+
+function load() {
+  try {
+    const raw = localStorage.getItem('hydrohack');
+    if (!raw) return;
+    const d = JSON.parse(raw);
+    Object.assign(S, d);
+  } catch(e) {}
+}
+
+// ── DAY ROLLOVER ───────────────────────────────────
+function checkDayRollover() {
+  if (!S.lastSavedDate) return;
+  const lastDay = new Date(S.lastSavedDate).toDateString();
+  const today = new Date().toDateString();
+  if (lastDay !== today) {
+    // New day — check if yesterday broke streak
+    if (S.lastGoalDate) {
+      const diff = Math.round((new Date().setHours(0,0,0,0) - new Date(S.lastGoalDate).setHours(0,0,0,0)) / 86400000);
+      if (diff > 1) S.streak = 0;
+    } else {
+      S.streak = 0;
+    }
+    S.glasses = 0;
+    S.pendingAlert = false;
+  }
+}
+
+// ── RENDER ─────────────────────────────────────────
+function render() {
+  const pct = Math.min(S.glasses / S.goal, 1);
+  const circumference = 628;
+
+  document.getElementById('ring-count').textContent = S.glasses;
+  document.getElementById('ring-goal').textContent = `goal: ${S.goal}`;
+  document.getElementById('ring-progress').style.strokeDashoffset = circumference * (1 - pct);
+  document.getElementById('streak-val').textContent = S.streak;
+  document.getElementById('best-val').textContent = S.bestStreak;
+
+  // Droplets
+  const dEl = document.getElementById('droplets');
+  const show = Math.min(S.goal, 12);
+  dEl.innerHTML = '';
+  for (let i = 0; i < show; i++) {
+    const d = document.createElement('div');
+    d.className = 'droplet' + (i < S.glasses ? ' filled' : '');
+    d.textContent = '💧';
+    dEl.appendChild(d);
+  }
+
+  // Confirm button state
+  const btn = document.getElementById('confirm-btn');
+  btn.className = S.pendingAlert ? 'pending' : '';
+
+  // Alert banner
+  const banner = document.getElementById('alert-banner');
+  banner.className = S.pendingAlert ? 'visible' : '';
+
+  // Goal banner
+  const goalBanner = document.getElementById('goal-banner');
+  if (S.glasses >= S.goal) {
+    goalBanner.className = 'visible';
+    goalBanner.textContent = `🎉 Daily goal crushed! ${S.glasses}/${S.goal} glasses — you legend.`;
+  } else {
+    goalBanner.className = '';
+  }
+
+  // Settings pills
+  document.querySelectorAll('#interval-pills .pill').forEach(p => {
+    p.classList.toggle('active', parseInt(p.dataset.val) === S.interval);
+  });
+  document.querySelectorAll('#goal-pills .pill').forEach(p => {
+    p.classList.toggle('active', parseInt(p.dataset.val) === S.goal);
+  });
+}
+
+// ── TIMER ──────────────────────────────────────────
+let timerTick;
+
+function startTimer() {
+  S.timerEnd = Date.now() + S.interval * 60 * 1000;
+  save();
+  runTick();
+}
+
+function runTick() {
+  clearInterval(timerTick);
+  timerTick = setInterval(() => {
+    const remaining = S.timerEnd - Date.now();
+    if (remaining <= 0) {
+      clearInterval(timerTick);
+      triggerAlert();
+      return;
+    }
+    const mins = Math.floor(remaining / 60000);
+    const secs = Math.floor((remaining % 60000) / 1000);
+    document.getElementById('timer-display').textContent =
+      `${String(mins).padStart(2,'0')}:${String(secs).padStart(2,'0')}`;
+    document.getElementById('timer-label').textContent = `until your next drink`;
+    const pct = (remaining / (S.interval * 60 * 1000)) * 100;
+    document.getElementById('timer-bar').style.width = pct + '%';
+  }, 1000);
+}
+
+function triggerAlert() {
+  S.pendingAlert = true;
+  save();
+  render();
+
+  // Show notification if we have permission
+  if (S.notifGranted && document.visibilityState === 'hidden') {
+    showNotification();
+  } else if (S.notifGranted) {
+    showNotification(); // also show when in foreground
+  }
+
+  document.getElementById('timer-display').textContent = '!!!!';
+  document.getElementById('timer-label').textContent = 'DRINK NOW!';
+  document.getElementById('timer-bar').style.width = '0%';
+}
+
+// ── NOTIFICATIONS ─────────────────────────────────
+function showNotification() {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  const n = new Notification('💧 HydroHack', {
+    body: `Time to drink water! You've had ${S.glasses} of ${S.goal} glasses today.`,
+    icon: 'icon-192.svg',
+    badge: 'icon-192.svg',
+    tag: 'hydrohack-reminder',
+    renotify: true,
+    requireInteraction: true,
+  });
+  n.onclick = () => { window.focus(); n.close(); };
+}
+
+async function requestNotifications() {
+  if (!('Notification' in window)) {
+    alert('Your browser does not support notifications. Make sure you\'ve added this to your home screen via Safari!');
+    return;
+  }
+  const perm = await Notification.requestPermission();
+  S.notifGranted = perm === 'granted';
+  save();
+  document.getElementById('notif-btn').style.display = 'none';
+  if (S.notifGranted) startTimer();
+  render();
+}
+
+// ── CONFIRM DRINK ──────────────────────────────────
+function confirmDrank(btnEl) {
+  S.glasses++;
+  S.pendingAlert = false;
+  S.lastDrinkDate = new Date().toISOString();
+
+  // Streak logic
+  const today = new Date().toDateString();
+  if (S.glasses >= S.goal) {
+    if (!S.lastGoalDate || new Date(S.lastGoalDate).toDateString() !== today) {
+      // Check yesterday
+      const yesterday = new Date();
+      yesterday.setDate(yesterday.getDate() - 1);
+      const wasYesterday = S.lastGoalDate &&
+        new Date(S.lastGoalDate).toDateString() === yesterday.toDateString();
+      S.streak = wasYesterday ? S.streak + 1 : 1;
+      S.bestStreak = Math.max(S.bestStreak, S.streak);
+      S.lastGoalDate = new Date().toISOString();
+    }
+  }
+
+  save();
+  render();
+  startTimer();
+
+  // Bounce the number
+  const countEl = document.getElementById('ring-count');
+  countEl.classList.remove('bump');
+  void countEl.offsetWidth;
+  countEl.classList.add('bump');
+
+  // Spawn splash particles
+  const rect = btnEl.getBoundingClientRect();
+  for (let i = 0; i < 6; i++) {
+    const s = document.createElement('div');
+    s.className = 'splash';
+    s.textContent = ['💧','🌊','✨','💦'][Math.floor(Math.random()*4)];
+    s.style.left = (rect.left + Math.random() * rect.width) + 'px';
+    s.style.top = rect.top + 'px';
+    s.style.animationDelay = (Math.random() * 0.3) + 's';
+    document.body.appendChild(s);
+    setTimeout(() => s.remove(), 1200);
+  }
+
+  // Ripple
+  const ripple = document.createElement('div');
+  ripple.className = 'ripple';
+  ripple.style.width = ripple.style.height = '100px';
+  ripple.style.left = '50%';
+  ripple.style.top = '50%';
+  ripple.style.marginLeft = ripple.style.marginTop = '-50px';
+  btnEl.appendChild(ripple);
+  setTimeout(() => ripple.remove(), 600);
+}
+
+// ── SETTINGS ──────────────────────────────────────
+let tempInterval = 20, tempGoal = 8;
+
+document.getElementById('settings-btn').onclick = () => {
+  tempInterval = S.interval;
+  tempGoal = S.goal;
+  render();
+  document.getElementById('settings-panel').classList.add('open');
+};
+
+document.getElementById('settings-backdrop').onclick = () => {
+  document.getElementById('settings-panel').classList.remove('open');
+};
+
+document.querySelectorAll('#interval-pills .pill').forEach(p => {
+  p.onclick = () => {
+    tempInterval = parseInt(p.dataset.val);
+    document.querySelectorAll('#interval-pills .pill').forEach(x => x.classList.remove('active'));
+    p.classList.add('active');
+  };
+});
+
+document.querySelectorAll('#goal-pills .pill').forEach(p => {
+  p.onclick = () => {
+    tempGoal = parseInt(p.dataset.val);
+    document.querySelectorAll('#goal-pills .pill').forEach(x => x.classList.remove('active'));
+    p.classList.add('active');
+  };
+});
+
+document.getElementById('settings-save').onclick = () => {
+  S.interval = tempInterval;
+  S.goal = tempGoal;
+  save();
+  render();
+  startTimer();
+  document.getElementById('settings-panel').classList.remove('open');
+};
+
+document.getElementById('settings-reset').onclick = () => {
+  S.glasses = 0;
+  S.pendingAlert = false;
+  save();
+  render();
+  startTimer();
+  document.getElementById('settings-panel').classList.remove('open');
+};
+
+// ── CONFIRM BUTTON ─────────────────────────────────
+document.getElementById('confirm-btn').onclick = function() {
+  confirmDrank(this);
+};
+document.getElementById('alert-banner').onclick = () => {
+  document.getElementById('confirm-btn').click();
+};
+
+// ── NOTIFICATION BTN ───────────────────────────────
+document.getElementById('notif-btn').onclick = requestNotifications;
+
+// ── INSTALL BANNER (Safari hint) ──────────────────
+function checkInstallable() {
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const isStandalone = window.navigator.standalone;
+  const banner = document.getElementById('install-banner');
+  if (isIOS && !isStandalone) {
+    banner.style.display = 'block';
+    banner.innerHTML = `<strong>📲 Add to Home Screen for Best Experience</strong>Tap the Share button in Safari → "Add to Home Screen" → then open from there for full offline + notification support.`;
+  }
+}
+
+// ── INIT ───────────────────────────────────────────
+load();
+checkDayRollover();
+render();
+checkInstallable();
+
+// Check notification permission state
+if ('Notification' in window) {
+  S.notifGranted = Notification.permission === 'granted';
+  if (Notification.permission === 'default') {
+    document.getElementById('notif-btn').style.display = 'block';
+  }
+}
+
+// Resume timer if it was running
+if (S.timerEnd) {
+  if (S.timerEnd > Date.now()) {
+    runTick();
+  } else if (!S.pendingAlert) {
+    triggerAlert();
+  } else {
+    document.getElementById('timer-display').textContent = '!!!!';
+    document.getElementById('timer-label').textContent = 'DRINK NOW!';
+  }
+} else if (S.notifGranted) {
+  startTimer();
+}
+
+// Register service worker
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+save();
+</script>
+</body>
+</html>
